@@ -1,15 +1,9 @@
 "use client"
 
-import Script from "next/script"
+import { useCamBillCheckout } from "@cubis/cambill/react"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { money, products } from "@/lib/products"
-
-declare global {
-  interface Window {
-    CamBill: { open(o: Record<string, unknown>): { close(): void } }
-  }
-}
 
 type Session = { orderId: string; id: string; secret: string; key: string }
 const read = <T,>(k: string, d: T): T => {
@@ -31,6 +25,7 @@ export function Shop() {
   const [session, setSession] = useState<Session | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [msg, setMsg] = useState("")
+  const { open, close } = useCamBillCheckout()
 
   // restore after mount (localStorage is unavailable during SSR)
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -66,7 +61,7 @@ export function Shop() {
       setSession(s)
     }
     const { orderId, id, secret } = s
-    const widget = window.CamBill.open({
+    open({
       intent: id,
       secret,
       async onSuccess() {
@@ -75,7 +70,7 @@ export function Shop() {
           body: JSON.stringify({ intentId: id }),
         })
         const { status } = await r.json()
-        widget.close()
+        close()
         if (status === "paid") {
           setCart({})
           setSession(null)
@@ -92,7 +87,6 @@ export function Shop() {
 
   return (
     <main className="mx-auto grid max-w-5xl gap-8 p-6 md:grid-cols-[1fr_18rem]">
-      <Script src="https://cambill.cubis.tech/widget/v1/loader.js" strategy="afterInteractive" />
       <section>
         <h1 className="mb-4 text-2xl font-semibold">Mini Shop</h1>
         <div className="grid grid-cols-2 gap-4">
