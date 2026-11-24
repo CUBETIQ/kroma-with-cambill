@@ -5,7 +5,9 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { money, products } from "@/lib/products"
 
-type Session = { orderId: string; id: string; secret: string; key: string }
+type Session = { orderId: string; key: string }
+// CamBill external_id max is 30 chars
+const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 24)
 const read = <T,>(k: string, d: T): T => {
   try {
     return JSON.parse(localStorage.getItem(k) ?? "") ?? d
@@ -45,37 +47,21 @@ export function Shop() {
   const add = (id: string, d: number) =>
     setCart((c) => ({ ...c, [id]: Math.max(0, (c[id] ?? 0) + d) }))
 
-  async function pay() {
+  function pay() {
     setMsg("")
-    // same cart => reuse the open payment instead of creating a new one
+    // same cart => same order id => CamBill returns the same open payment
     const key = JSON.stringify(lines.map((p) => [p.id, cart[p.id]]))
-    let s = session?.key === key ? session : null
-    if (!s) {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        body: JSON.stringify({ items: lines.map((p) => ({ id: p.id, qty: cart[p.id] })) }),
-      })
-      if (!res.ok) return setMsg("Could not start checkout")
-      const d = await res.json()
-      s = { orderId: d.orderId, id: d.id, secret: d.client_secret, key }
-      setSession(s)
-    }
-    const { orderId, id, secret } = s
+    const s = session?.key === key ? session : { orderId: newId(), key }
+    setSession(s)
     open({
-      intent: id,
-      secret,
-      async onSuccess() {
-        const r = await fetch(`/api/orders/${orderId}/confirm`, {
-          method: "POST",
-          body: JSON.stringify({ intentId: id }),
-        })
-        const { status } = await r.json()
+      endpoint: "/api/cambill/checkout",
+      body: { orderId: s.orderId, items: lines.map((p) => ({ id: p.id, qty: cart[p.id] })) },
+      onSuccess() {
+        // browser callback is only a hint; the webhook fulfils the order
         close()
-        if (status === "paid") {
-          setCart({})
-          setSession(null)
-          setMsg(`Payment received. Order ${orderId.slice(0, 8)} confirmed. Thank you!`)
-        } else setMsg("Payment not confirmed yet.")
+        setCart({})
+        setSession(null)
+        setMsg(`Payment received. Order ${s.orderId.slice(0, 8)} is being confirmed. Thank you!`)
       },
       onExpired() {
         setSession(null) // next Pay creates a fresh payment
