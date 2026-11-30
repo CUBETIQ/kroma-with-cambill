@@ -21,7 +21,7 @@ const METHODS = [
   {
     id: "intent",
     title: "Payment Intent + Polling",
-    hint: "Our own payment screen; the server checks the status.",
+    hint: "Our own KHQR popup; it closes by itself once you have paid.",
   },
 ] as const
 type Method = (typeof METHODS)[number]["id"]
@@ -171,7 +171,7 @@ export function CheckoutForm() {
       <header className="border-b">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
           <Link href="/" className="text-lg font-semibold tracking-tight">
-            Mini Shop
+            Kroma
           </Link>
           <Link href="/" className="text-sm underline">
             Back to store

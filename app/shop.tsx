@@ -22,7 +22,7 @@ export function Shop() {
       <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <Link href="/" className="text-lg font-semibold tracking-tight">
-            Mini Shop
+            Kroma
           </Link>
           <Button
             variant="ghost"

@@ -1,4 +1,4 @@
-# Mini Shop: learn CamBill integration step by step
+# Kroma: learn CamBill integration step by step
 
 A small online store (Next.js 16) that takes payments with [CamBill](https://docs.cambill.cubis.tech/docs) (Bakong KHQR). It shows **two ways** to integrate, side by side, so you can copy the one that fits your platform.
 
@@ -9,7 +9,7 @@ A small online store (Next.js 16) that takes payments with [CamBill](https://doc
 | Browser receives | `id`, `client_secret` | selected intent fields (QR string, hosted link) |
 | Confirmation | your server checks the status | your server checks the status |
 | Webhook | optional here, recommended in production | same |
-| Extra setup | allow your site's origin | QR drawing, if you show the QR yourself |
+| Extra setup | allow your site's origin | a QR library (`qrcode.react` here) |
 
 ## Contents
 
@@ -62,12 +62,13 @@ sequenceDiagram
   B->>S: POST /api/cambill/payment-intent {orderId, items, customer}
   S->>C: create payment intent
   S-->>B: {id, qr_string, qr_expires_at, payment_link, ...}
-  Note over B: payer pays by KHQR or on the hosted checkout
+  Note over B: QR popup opens, payer scans and pays
   loop every 3 s until succeeded or expired
     B->>S: GET /api/cambill/payment-intent/{id}
     S->>C: status (then retrieve when succeeded)
     S-->>B: {status}
   end
+  B->>B: close the popup, show thank-you
 ```
 
 ## 2. Create your CamBill test account
@@ -138,12 +139,15 @@ const intent = await new CamBill({ apiKey }).paymentIntents.create(buildOrder(bo
 
 Send the page only the fields it needs.
 
-**Step 2. Show the payment** ([app/checkout/intent-pay.tsx](app/checkout/intent-pay.tsx)). You have two options:
+**Step 2. Show the payment** ([app/checkout/intent-pay.tsx](app/checkout/intent-pay.tsx)). As soon as the intent is created, a popup (a native `<dialog>` inside your page) opens:
 
-- `payment_link`: send the payer to CamBill's hosted checkout. This is what the project does today.
-- `qr_string`: a Bakong KHQR string that you draw yourself with any QR library. It expires at `qr_expires_at` (5 minutes). Create again with the same `external_id` to get a fresh one. Never show an expired QR.
+- `qr_string` is a Bakong KHQR string. Draw it with any QR library; this project uses `qrcode.react`: `<QRCodeSVG value={intent.qr_string} />`. Keep it black on white so banking apps can scan it.
+- It expires at `qr_expires_at` (5 minutes). Never show an expired QR. Create again with the same `external_id` to get a fresh one.
+- `payment_link` is CamBill's hosted checkout. The popup links to it, which is how you simulate a payment in test mode. You can also send payers there instead of drawing a QR.
 
-> To draw the QR on your own page: run `bun add qrcode.react`, then make [app/checkout/khqr.tsx](app/checkout/khqr.tsx) return `<QRCodeSVG value={value} size={220} marginSize={2} />` and pass it `intent.qr_string`.
+**The "payment done" callback** is `finish()` in [app/checkout/checkout-form.tsx](app/checkout/checkout-form.tsx). It runs when your server reports `succeeded` or `expired`, closes the popup and shows the result. Put your own browser logic there. Fulfilment belongs on the server, in `markPaid`.
+
+> **Why not open `payment_link` in a browser popup window?** You can open it, but your page cannot close it. CamBill's page sends `Cross-Origin-Opener-Policy: same-origin-allow-popups` (observed while building this example), which cuts your page's link to the window. To have the payer return from the hosted page, redirect to it and pass `success_url` and `cancel_url` on create. They must be https (so not plain `localhost`) and their origin must be allowed in Checkout settings. The payer returns with `?payment_intent=…`: check the status on your server before fulfilling. This project does not implement that redirect.
 
 **Step 3. Check the status** ([app/api/cambill/payment-intent/[id]/route.ts](app/api/cambill/payment-intent/%5Bid%5D/route.ts)):
 
@@ -173,7 +177,7 @@ Statuses are `requires_payment_method`, `succeeded` and `expired`.
 With a `khpay_test_…` key no real money moves.
 
 - **Method A:** press **Pay**, then **Simulate payment** in the test checkout.
-- **Method B:** press **Pay**, then **Open hosted checkout**, then **Simulate payment**. Return to the shop tab and wait for the thank-you screen.
+- **Method B:** press **Pay** and the QR popup opens. Press **Open CamBill page (test: simulate)**, then **Simulate payment** in the new tab. Back on the shop tab, the popup closes by itself and the thank-you screen appears. Close the CamBill tab yourself.
 
 In both cases the server terminal prints `Order … paid`.
 

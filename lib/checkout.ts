@@ -53,7 +53,7 @@ export function buildOrder(body: CheckoutBody | null) {
     amount: total, // minor units: 1500 = $15.00
     currency: "USD" as const,
     external_id: orderId,
-    description: `Mini Shop order ${orderId.slice(0, 8)}`,
+    description: `Kroma order ${orderId.slice(0, 8)}`,
     metadata: JSON.stringify(customer),
   }
 }

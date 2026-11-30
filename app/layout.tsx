@@ -5,7 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 
 export const metadata = {
-  title: "Mini Shop · CamBill example",
+  title: "Kroma · CamBill example",
   description: "A demo store showing two ways to take payments with CamBill",
 }
 
