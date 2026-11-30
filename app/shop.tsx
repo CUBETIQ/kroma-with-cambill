@@ -1,113 +1,184 @@
 "use client"
 
-import { useCamBillCheckout } from "@cubis/cambill/react"
-import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
+import { ShoppingBag, X } from "lucide-react"
+import Image from "next/image"
+import Link from "next/link"
+import { useRef } from "react"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { money, products } from "@/lib/products"
-
-type Session = { orderId: string; key: string }
-// CamBill external_id max is 30 chars
-const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 24)
-const read = <T,>(k: string, d: T): T => {
-  try {
-    return JSON.parse(localStorage.getItem(k) ?? "") ?? d
-  } catch {
-    return d
-  }
-}
-const write = (k: string, v: unknown) => {
-  try {
-    if (v == null) localStorage.removeItem(k)
-    else localStorage.setItem(k, JSON.stringify(v))
-  } catch {}
-}
+import { useShop } from "@/lib/use-shop"
 
 export function Shop() {
-  const [cart, setCart] = useState<Record<string, number>>({})
-  const [session, setSession] = useState<Session | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const [msg, setMsg] = useState("")
-  const { open, close } = useCamBillCheckout()
-
-  // restore after mount (localStorage is unavailable during SSR)
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    setCart(read("cart", {}))
-    setSession(read("session", null))
-    setLoaded(true)
-  }, [])
-  /* eslint-enable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    if (!loaded) return
-    write("cart", cart)
-    write("session", session)
-  }, [cart, session, loaded])
-  const lines = products.filter((p) => cart[p.id])
-  const total = lines.reduce((s, p) => s + p.price * cart[p.id], 0)
-  const add = (id: string, d: number) =>
-    setCart((c) => ({ ...c, [id]: Math.max(0, (c[id] ?? 0) + d) }))
-
-  function pay() {
-    setMsg("")
-    // same cart => same order id => CamBill returns the same open payment
-    const key = JSON.stringify(lines.map((p) => [p.id, cart[p.id]]))
-    const s = session?.key === key ? session : { orderId: newId(), key }
-    setSession(s)
-    open({
-      endpoint: "/api/cambill/checkout",
-      body: { orderId: s.orderId, items: lines.map((p) => ({ id: p.id, qty: cart[p.id] })) },
-      onSuccess() {
-        // browser callback is only a hint; the webhook fulfils the order
-        close()
-        setCart({})
-        setSession(null)
-        setMsg(`Payment received. Order ${s.orderId.slice(0, 8)} is being confirmed. Thank you!`)
-      },
-      onExpired() {
-        setSession(null) // next Pay creates a fresh payment
-        setMsg("Payment expired, please try again.")
-      },
-      onError: ({ message }: { message: string }) => setMsg(message),
-    })
-  }
+  const { lines, count, total, add } = useShop()
+  const drawer = useRef<HTMLDialogElement>(null)
+  const openCart = () => drawer.current?.showModal()
+  const closeCart = () => drawer.current?.close()
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-8 p-6 md:grid-cols-[1fr_18rem]">
-      <section>
-        <h1 className="mb-4 text-2xl font-semibold">Mini Shop</h1>
-        <div className="grid grid-cols-2 gap-4">
-          {products.map((p) => (
-            <div key={p.id} className="flex flex-col gap-2 rounded-lg border p-4">
-              <div className="text-5xl">{p.emoji}</div>
-              <div className="font-medium">{p.name}</div>
-              <div className="text-muted-foreground">{money(p.price)}</div>
-              <Button onClick={() => add(p.id, 1)}>Add to cart</Button>
-            </div>
-          ))}
-        </div>
-      </section>
-      <aside className="h-fit rounded-lg border p-4">
-        <h2 className="mb-3 font-medium">Cart</h2>
-        {lines.length === 0 && <p className="text-sm text-muted-foreground">Empty</p>}
-        {lines.map((p) => (
-          <div key={p.id} className="flex items-center justify-between py-1 text-sm">
-            <span>{p.name}</span>
-            <span className="flex items-center gap-2">
-              <Button size="sm" variant="outline" aria-label={`Remove one ${p.name}`} onClick={() => add(p.id, -1)}>−</Button>
-              {cart[p.id]}
-              <Button size="sm" variant="outline" aria-label={`Add one ${p.name}`} onClick={() => add(p.id, 1)}>+</Button>
+    <div className="flex min-h-svh flex-col">
+      <p className="bg-foreground px-4 py-2 text-center text-xs text-background">
+        Demo store · CamBill test mode, no real money moves
+      </p>
+      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+          <Link href="/" className="text-lg font-semibold tracking-tight">
+            Kroma
+          </Link>
+          <Button
+            variant="ghost"
+            onClick={openCart}
+            aria-label={`Open cart, ${count} items`}
+          >
+            <ShoppingBag /> Cart
+            <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+              {count}
             </span>
-          </div>
-        ))}
-        <div className="mt-3 flex justify-between border-t pt-3 font-medium">
-          <span>Total</span>
-          <span>{money(total)}</span>
+          </Button>
         </div>
-        <Button className="mt-3 w-full" disabled={!total} onClick={pay}>
-          Pay with CamBill
-        </Button>
-        {msg && <p role="status" className="mt-3 text-sm">{msg}</p>}
-      </aside>
-    </main>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4">
+        <section className="my-6 rounded-3xl bg-muted px-6 py-14 text-center sm:py-20">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">
+            Everyday essentials
+          </h1>
+          <p className="mx-auto mt-3 max-w-md text-muted-foreground">
+            Simple goods, paid by KHQR with CamBill.
+          </p>
+          <a
+            href="#products"
+            className={buttonVariants({ size: "lg", className: "mt-6" })}
+          >
+            Shop now
+          </a>
+        </section>
+
+        <section id="products" className="scroll-mt-20 py-6">
+          <h2 className="mb-5 text-xl font-semibold">All products</h2>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4">
+            {products.map((p) => (
+              <li key={p.id} className="group flex flex-col">
+                <div className="overflow-hidden rounded-2xl">
+                  <Image
+                    src={p.image}
+                    alt={p.name}
+                    width={400}
+                    height={400}
+                    className="aspect-square w-full transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+                <h3 className="mt-3 font-medium">{p.name}</h3>
+                <p className="text-sm text-muted-foreground">{p.description}</p>
+                <p className="mt-1 mb-3 font-medium">{money(p.price)}</p>
+                <Button
+                  variant="outline"
+                  className="mt-auto w-full"
+                  onClick={() => {
+                    add(p.id, 1)
+                    openCart()
+                  }}
+                >
+                  Add to cart
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </main>
+
+      <footer className="mt-10 border-t py-8 text-center text-sm text-muted-foreground">
+        An example store for learning{" "}
+        <a className="underline" href="https://docs.cambill.cubis.tech/docs">
+          CamBill
+        </a>{" "}
+        integration.
+      </footer>
+
+      {/* native dialog: focus trap and Esc come for free */}
+      <dialog
+        ref={drawer}
+        aria-labelledby="cart-title"
+        onClick={(e) => e.target === e.currentTarget && closeCart()}
+        className="mr-0 ml-auto h-dvh max-h-none w-full max-w-md bg-background text-foreground shadow-2xl backdrop:bg-black/40"
+      >
+        <div className="flex h-full flex-col">
+          <div className="flex items-center justify-between border-b p-4">
+            <h2 id="cart-title" className="text-lg font-semibold">
+              Your cart ({count})
+            </h2>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={closeCart}
+              aria-label="Close cart"
+            >
+              <X />
+            </Button>
+          </div>
+          <ul className="flex-1 overflow-y-auto p-4">
+            {!lines.length && (
+              <li className="py-10 text-center text-muted-foreground">
+                Your cart is empty.
+              </li>
+            )}
+            {lines.map((l) => (
+              <li key={l.id} className="flex gap-3 py-3">
+                <Image
+                  src={l.image}
+                  alt=""
+                  width={72}
+                  height={72}
+                  className="size-18 rounded-lg"
+                />
+                <div className="flex-1">
+                  <p className="font-medium">{l.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {money(l.price)}
+                  </p>
+                  <div className="mt-2 flex items-center gap-3 text-sm">
+                    <Button
+                      size="icon-xs"
+                      variant="outline"
+                      aria-label={`Remove one ${l.name}`}
+                      onClick={() => add(l.id, -1)}
+                    >
+                      −
+                    </Button>
+                    {l.qty}
+                    <Button
+                      size="icon-xs"
+                      variant="outline"
+                      aria-label={`Add one ${l.name}`}
+                      onClick={() => add(l.id, 1)}
+                    >
+                      +
+                    </Button>
+                  </div>
+                </div>
+                <p className="text-sm font-medium">{money(l.price * l.qty)}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="border-t p-4">
+            <div className="mb-3 flex justify-between font-semibold">
+              <span>Subtotal</span>
+              <span>{money(total)}</span>
+            </div>
+            {lines.length ? (
+              <Link
+                href="/checkout"
+                className={buttonVariants({ size: "lg", className: "w-full" })}
+              >
+                Checkout
+              </Link>
+            ) : (
+              <Button size="lg" className="w-full" onClick={closeCart}>
+                Continue shopping
+              </Button>
+            )}
+          </div>
+        </div>
+      </dialog>
+    </div>
   )
 }
