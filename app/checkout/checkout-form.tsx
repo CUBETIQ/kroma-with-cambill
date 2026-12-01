@@ -9,7 +9,12 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import type { Customer } from "@/lib/orders"
 import { money } from "@/lib/products"
 import { useShop } from "@/lib/use-shop"
-import { IntentPay, type Intent } from "./intent-pay"
+import {
+  KhqrPay,
+  openCheckoutWindow,
+  WindowPay,
+  type Intent,
+} from "./intent-pay"
 import { usePaymentStatus, type FinalStatus } from "./use-payment-status"
 
 const METHODS = [
@@ -19,9 +24,14 @@ const METHODS = [
     hint: "CamBill's ready-made checkout in a popup.",
   },
   {
-    id: "intent",
+    id: "window",
     title: "Payment Intent + Polling",
-    hint: "Our own KHQR popup; it closes by itself once you have paid.",
+    hint: "CamBill's checkout opens in a new window; this page updates by itself.",
+  },
+  {
+    id: "khqr",
+    title: "Payment Intent + KHQR Card",
+    hint: "Scan the standard KHQR here; the popup closes once you have paid.",
   },
 ] as const
 type Method = (typeof METHODS)[number]["id"]
@@ -37,7 +47,7 @@ export function CheckoutForm() {
   const { customer, setCustomer, lines, total } = shop
   const widget = useCamBillCheckout()
   const [method, setMethod] = useState<Method>("widget")
-  const [intent, setIntent] = useState<Intent | null>(null) // method B
+  const [intent, setIntent] = useState<Intent | null>(null) // methods B and C
   const [confirming, setConfirming] = useState<string | null>(null) // method A
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
@@ -82,6 +92,8 @@ export function CheckoutForm() {
 
   async function payWithIntent() {
     setBusy(true)
+    // open now, while we still have the click; the address comes after the fetch
+    const checkoutWindow = method === "window" ? openCheckoutWindow() : null
     try {
       const res = await fetch("/api/cambill/payment-intent", {
         method: "POST",
@@ -90,8 +102,15 @@ export function CheckoutForm() {
       })
       if (!res.ok) throw new Error(await res.text())
       // an already paid or expired intent is settled by the first poll
-      setIntent(await res.json())
+      const created: Intent = await res.json()
+      setIntent(created)
+      // CamBill's page cuts our link to this window once it loads,
+      // so we can only close it before that
+      if (created.status === "requires_payment_method" && created.payment_link)
+        checkoutWindow?.location.replace(created.payment_link)
+      else checkoutWindow?.close()
     } catch (e) {
+      checkoutWindow?.close()
       setMessage(
         e instanceof Error && e.message
           ? e.message
@@ -128,6 +147,11 @@ export function CheckoutForm() {
             <p role="status">
               Payment received for order <b>{paidOrder.slice(0, 8)}</b>.
             </p>
+            {method === "window" && (
+              <p className="text-sm text-muted-foreground">
+                You can close the CamBill window.
+              </p>
+            )}
           </>
         ) : (
           <h1 className="text-xl font-semibold">Your cart is empty</h1>
@@ -284,16 +308,19 @@ export function CheckoutForm() {
               Confirming your payment…
             </p>
           )}
-          {intent && (
+          {intent && method === "window" && (
             <div className="mt-6">
-              <IntentPay
-                key={intent.qr_expires_at}
-                intent={intent}
-                busy={busy}
-                onRefresh={payWithIntent}
-                onCancel={() => setIntent(null)}
-              />
+              <WindowPay intent={intent} onCancel={() => setIntent(null)} />
             </div>
+          )}
+          {intent && method === "khqr" && (
+            <KhqrPay
+              key={intent.qr_expires_at}
+              intent={intent}
+              busy={busy}
+              onRefresh={payWithIntent}
+              onCancel={() => setIntent(null)}
+            />
           )}
         </main>
 

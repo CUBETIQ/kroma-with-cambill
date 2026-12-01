@@ -13,7 +13,7 @@ const text = (v: unknown) => (typeof v === "string" ? v.trim() : "")
 /**
  * Validates what the browser sent, prices the cart from our own catalogue,
  * saves the order and returns the CamBill payment intent input.
- * Both payment methods go through here. Never trust an amount from the client.
+ * Every payment method goes through here. Never trust an amount from the client.
  */
 export function buildOrder(body: CheckoutBody | null) {
   const orderId = text(body?.orderId)

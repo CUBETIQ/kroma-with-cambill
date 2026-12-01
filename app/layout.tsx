@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 export const metadata = {
   title: "Kroma · CamBill example",
-  description: "A demo store showing two ways to take payments with CamBill",
+  description: "A demo store showing three ways to take payments with CamBill",
 }
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })

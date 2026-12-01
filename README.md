@@ -1,15 +1,16 @@
 # Kroma: learn CamBill integration step by step
 
-A small online store (Next.js 16) that takes payments with [CamBill](https://docs.cambill.cubis.tech/docs) (Bakong KHQR). It shows **two ways** to integrate, side by side, so you can copy the one that fits your platform.
+A small online store (Next.js 16) that takes payments with [CamBill](https://docs.cambill.cubis.tech/docs) (Bakong KHQR). It shows **three ways** to integrate, side by side, so you can copy the one that fits your platform.
 
-| | A. CamBill Widget | B. Payment Intent + Polling |
-|---|---|---|
-| Payment screen | CamBill's popup | You build it |
-| Effort | Lowest | More code, full control |
-| Browser receives | `id`, `client_secret` | selected intent fields (QR string, hosted link) |
-| Confirmation | your server checks the status | your server checks the status |
-| Webhook | optional here, recommended in production | same |
-| Extra setup | allow your site's origin | a QR library (`qrcode.react` here) |
+| | A. CamBill Widget | B. Intent, new window | C. Intent, KHQR card |
+|---|---|---|---|
+| Payment screen | CamBill's widget | CamBill's page in a new window | CamBill's KHQR card in your dialog |
+| Effort | Lowest | Low | Most code, most control |
+| Browser receives | `id`, `client_secret` | selected intent fields | selected intent fields |
+| Closes itself after payment | yes | **no**, the payer closes it | yes |
+| Confirmation | your server checks the status | same | same |
+| Webhook | optional here, recommended in production | same | same |
+| Extra setup | allow your site's origin | allow popups (a link is the fallback) | none |
 
 ## Contents
 
@@ -17,7 +18,7 @@ A small online store (Next.js 16) that takes payments with [CamBill](https://doc
 2. [Create your CamBill test account](#2-create-your-cambill-test-account)
 3. [Run the project](#3-run-the-project)
 4. [Method A: the widget](#4-method-a-the-widget)
-5. [Method B: payment intent and polling](#5-method-b-payment-intent-and-polling)
+5. [Methods B and C: payment intent and polling](#5-methods-b-and-c-payment-intent-and-polling)
 6. [Test a payment](#6-test-a-payment)
 7. [Optional: webhook](#7-optional-webhook)
 8. [Integrate your own platform](#8-integrate-your-own-platform)
@@ -52,7 +53,7 @@ sequenceDiagram
   end
 ```
 
-### Method B: payment intent and polling
+### Methods B and C: payment intent and polling
 
 ```mermaid
 sequenceDiagram
@@ -62,13 +63,13 @@ sequenceDiagram
   B->>S: POST /api/cambill/payment-intent {orderId, items, customer}
   S->>C: create payment intent
   S-->>B: {id, qr_string, qr_expires_at, payment_link, ...}
-  Note over B: QR popup opens, payer scans and pays
+  Note over B: B opens payment_link in a new window, C shows the KHQR card
   loop every 3 s until succeeded or expired
     B->>S: GET /api/cambill/payment-intent/{id}
     S->>C: status (then retrieve when succeeded)
     S-->>B: {status}
   end
-  B->>B: close the popup, show thank-you
+  B->>B: show thank-you (C also closes its dialog)
 ```
 
 ## 2. Create your CamBill test account
@@ -129,7 +130,7 @@ widget.open({
 
 Prefer it inline? Use `<CamBillCheckout endpoint="…" body={…} />`. There are also `/vue`, `/svelte` and `/widget` (plain JavaScript) packages. If your site sets a Content Security Policy, allow `frame-src https://cambill.cubis.tech`, plus `script-src` for the widget loader.
 
-## 5. Method B: payment intent and polling
+## 5. Methods B and C: payment intent and polling
 
 **Step 1. Create** ([app/api/cambill/payment-intent/route.ts](app/api/cambill/payment-intent/route.ts)):
 
@@ -139,15 +140,36 @@ const intent = await new CamBill({ apiKey }).paymentIntents.create(buildOrder(bo
 
 Send the page only the fields it needs.
 
-**Step 2. Show the payment** ([app/checkout/intent-pay.tsx](app/checkout/intent-pay.tsx)). As soon as the intent is created, a popup (a native `<dialog>` inside your page) opens:
+**Step 2. Show the payment** ([app/checkout/intent-pay.tsx](app/checkout/intent-pay.tsx)). B and C share steps 1, 3 and 4. Only this screen differs.
 
-- `qr_string` is a Bakong KHQR string. Draw it with any QR library; this project uses `qrcode.react`: `<QRCodeSVG value={intent.qr_string} />`. Keep it black on white so banking apps can scan it.
-- It expires at `qr_expires_at` (5 minutes). Never show an expired QR. Create again with the same `external_id` to get a fresh one.
-- `payment_link` is CamBill's hosted checkout. The popup links to it, which is how you simulate a payment in test mode. You can also send payers there instead of drawing a QR.
+#### Method B: CamBill's checkout in a new window
 
-**The "payment done" callback** is `finish()` in [app/checkout/checkout-form.tsx](app/checkout/checkout-form.tsx). It runs when your server reports `succeeded` or `expired`, closes the popup and shows the result. Put your own browser logic there. Fulfilment belongs on the server, in `markPaid`.
+1. Call `window.open("about:blank", …)` **inside the click**, before any `await`. Opening it after a request gets blocked as a popup.
+2. After creating the intent, call `popup.location.replace(intent.payment_link)`. If creating fails, close the blank window.
+3. Keep polling in the shop tab. When the payment is final, the shop updates.
 
-> **Why not open `payment_link` in a browser popup window?** You can open it, but your page cannot close it. CamBill's page sends `Cross-Origin-Opener-Policy: same-origin-allow-popups` (observed while building this example), which cuts your page's link to the window. To have the payer return from the hosted page, redirect to it and pass `success_url` and `cancel_url` on create. They must be https (so not plain `localhost`) and their origin must be allowed in Checkout settings. The payer returns with `?payment_intent=…`: check the status on your server before fulfilling. This project does not implement that redirect.
+**Your page cannot close this window.** CamBill's page sends `Cross-Origin-Opener-Policy: same-origin-allow-popups` (observed while building this example), which cuts your page's link to it: `popup.close()` does nothing. The payer closes it. If the browser blocks the popup, the **Open the window again** link still works.
+
+To have the payer return automatically, redirect in the same tab instead and pass `success_url` and `cancel_url` on create. They must be https (so not plain `localhost`) and their origin must be allowed in Checkout settings. The payer returns with `?payment_intent=…`: check the status on your server before fulfilling. This project does not implement that redirect.
+
+#### Method C: the standard KHQR card
+
+When the intent has a `qr_string`, show CamBill's [standard KHQR card](https://docs.cambill.cubis.tech/docs/khqr) (needs `@cubis/cambill` 0.6.0 or later):
+
+```tsx
+import { KhqrCard } from "@cubis/cambill/react" // also /vue and /svelte
+
+<KhqrCard qrString={intent.qr_string} width={260} onError={() => setFailed(true)} />
+```
+
+- The card shows the merchant, amount and currency read from the QR payload. Card width defaults to 300; height is 1.5 times the width.
+- **The card does not show the expiry.** The QR lasts 5 minutes: show your own timer from `qr_expires_at` and never leave an expired QR on screen. Create again with the same `external_id` for a fresh one.
+- No API key is needed. Not using React? `khqrImageUrl(qrString)` gives the image address, `renderKhqr(qrString)` downloads it, or call it directly: `<img src="https://cambill.cubis.tech/v1/khqr?qr_string=URL_ENCODED_PAYLOAD">`.
+- The payload (receiving account and amount) is part of the image URL, so it can appear in browser or proxy logs. The endpoint is limited to 120 requests per minute per client address.
+- With a Content Security Policy, allow `https://cambill.cubis.tech` in `img-src`.
+- Showing the card does not watch for payment: polling or the webhook does that.
+
+**The "payment done" callback** for all methods is `finish()` in [app/checkout/checkout-form.tsx](app/checkout/checkout-form.tsx). It runs when your server reports `succeeded` or `expired`. Put your own browser logic there. Fulfilment belongs on the server, in `markPaid`.
 
 **Step 3. Check the status** ([app/api/cambill/payment-intent/[id]/route.ts](app/api/cambill/payment-intent/%5Bid%5D/route.ts)):
 
@@ -177,9 +199,10 @@ Statuses are `requires_payment_method`, `succeeded` and `expired`.
 With a `khpay_test_…` key no real money moves.
 
 - **Method A:** press **Pay**, then **Simulate payment** in the test checkout.
-- **Method B:** press **Pay** and the QR popup opens. Press **Open CamBill page (test: simulate)**, then **Simulate payment** in the new tab. Back on the shop tab, the popup closes by itself and the thank-you screen appears. Close the CamBill tab yourself.
+- **Method B:** press **Pay**, then **Simulate payment** in the new window. The shop shows the thank-you screen within a few seconds. Close the CamBill window yourself.
+- **Method C:** press **Pay** and the KHQR card appears. Press **Open CamBill page (test: simulate)**, then **Simulate payment**. Back on the shop tab, the dialog closes by itself. Close the CamBill tab yourself.
 
-In both cases the server terminal prints `Order … paid`.
+In every case the server terminal prints `Order … paid`.
 
 Run the project checks:
 
@@ -221,9 +244,9 @@ export const POST = webhook({
 | `lib/cambill.ts` | Server-side CamBill client and safe errors |
 | `lib/use-shop.ts` | Cart and checkout state in the browser |
 | `app/api/cambill/checkout` | Method A route |
-| `app/api/cambill/payment-intent` | Method B create route and status route |
+| `app/api/cambill/payment-intent` | Methods B and C create route, and the status route for all methods |
 | `app/api/cambill/webhook` | Optional webhook |
-| `app/checkout/` | Checkout page, both payment methods |
+| `app/checkout/` | Checkout page, all three payment methods |
 | `app/shop.tsx` | Storefront and cart |
 
 ### Not using JavaScript?
@@ -275,6 +298,8 @@ See CamBill's [going-live guide](https://docs.cambill.cubis.tech/docs/production
 | Widget frame is blank or blocked | The page's origin, **including the port**, must be listed under **Checkout → Embed on your site**. If you listed only `http://localhost:3000` and Next.js started on another port, add `http://localhost:*` |
 | Order rejected because of `external_id` | Keep it within 30 characters (a full UUID is too long) |
 | `409` on create | The same `external_id` was reused with another amount or currency |
+| New window does not open | The browser blocked the popup. Use **Open the window again**, or allow popups |
+| KHQR card does not load | Check your CSP `img-src`; the card endpoint also returns `400` for an invalid payload and `429` when rate limited |
 | No `qr_string` | Turn on **Connectors → Bakong KHQR** for your mode |
 | Status stays `requires_payment_method` | The payment is not confirmed yet. `status()` does not ask the bank; set up the webhook |
 | Webhook returns `500` | `CAMBILL_WEBHOOK_SECRET` is missing, or your handler threw |

@@ -1,4 +1,4 @@
-// The browser polls this. Used by both methods, so the shop works without a webhook.
+// The browser polls this. Used by every method, so the shop works without a webhook.
 import { cambill, errorResponse } from "@/lib/cambill"
 import { markPaid } from "@/lib/orders"
 

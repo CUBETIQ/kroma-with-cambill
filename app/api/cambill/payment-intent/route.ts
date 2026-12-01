@@ -1,4 +1,4 @@
-// METHOD B (payment intent). We create the intent and draw the payment UI ourselves.
+// METHODS B and C (payment intent). We create the intent and choose how to show it.
 // The same external_id returns the same intent (also how you get a fresh QR).
 import { cambill, errorResponse } from "@/lib/cambill"
 import { buildOrder } from "@/lib/checkout"

@@ -6,13 +6,12 @@
       "name": "next-app",
       "dependencies": {
         "@base-ui/react": "^1.9.0",
-        "@cubis/cambill": "^0.5.0",
+        "@cubis/cambill": "^0.6.0",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.2",
         "lucide-react": "^1.84.0",
         "next": "16.4.6",
         "next-themes": "^0.4.6",
-        "qrcode.react": "^4.2.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "shadcn": "^4.23.1",
@@ -101,7 +100,7 @@
 
     "@cacheable/utils": ["@cacheable/utils@2.5.0", "", { "dependencies": { "hashery": "^1.5.1", "keyv": "^5.6.0" } }, "sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA=="],
 
-    "@cubis/cambill": ["@cubis/cambill@0.5.0", "", { "peerDependencies": { "react": ">=18", "svelte": ">=4", "vue": ">=3.3" }, "optionalPeers": ["react", "svelte", "vue"] }, "sha512-kwtX071qs20dCSC+Xd6v2aEAbcnL85sd3xMjsFIluYr6zXWtDU1ErfwGHJIggDRVNewqy/YTQXF0D8deFEt1IA=="],
+    "@cubis/cambill": ["@cubis/cambill@0.6.0", "", { "peerDependencies": { "react": ">=18", "svelte": ">=4", "vue": ">=3.3" }, "optionalPeers": ["react", "svelte", "vue"] }, "sha512-HyjTA+rWF1IyzUjWum3WEQHG/3hXqgRKnFo9q7PQF1fy7wQGwrYwiYDsZ/IoeHXoXimUmSUP3y5Ju8Ns5+tztg=="],
 
     "@dotenvx/dotenvx": ["@dotenvx/dotenvx@1.75.1", "", { "dependencies": { "@dotenvx/primitives": "^0.8.0", "commander": "^11.1.0", "conf": "^10.2.0", "dotenv": "^17.2.1", "enquirer": "^2.4.1", "env-paths": "^2.2.1", "execa": "^5.1.1", "fdir": "^6.2.0", "ignore": "^5.3.0", "object-treeify": "1.1.33", "open": "^8.4.2", "picomatch": "^4.0.4", "systeminformation": "^5.22.11", "undici": "^7.11.0", "which": "^4.0.0", "yocto-spinner": "^1.1.0" }, "bin": { "dotenvx": "src/cli/dotenvx.js" } }, "sha512-/BITOC9dmS/edY2zQwZNicQ059O6RKabtQfyEafV0nGtfYRNHYy1DIPiYVcov40+tob9hfmBnbR963dS+EQ1DQ=="],
 
@@ -954,8 +953,6 @@
     "punycode": ["punycode@2.3.1", "", {}, "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg=="],
 
     "qified": ["qified@0.10.1", "", { "dependencies": { "hookified": "^2.1.1" } }, "sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA=="],
-
-    "qrcode.react": ["qrcode.react@4.2.0", "", { "peerDependencies": { "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-QpgqWi8rD9DsS9EP3z7BT+5lY5SFhsqGjpgW5DY/i3mK4M9DTBNz3ErMi8BWYEfI3L0d8GIbGmcdFAS1uIRGjA=="],
 
     "queue-microtask": ["queue-microtask@1.2.3", "", {}, "sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A=="],
 
